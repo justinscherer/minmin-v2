@@ -5,11 +5,13 @@
  * that used to live in the header menus (listen, donate, sign in, settings).
  */
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { CdxButton, CdxDialog, CdxField, CdxIcon, CdxRadio } from '@wikimedia/codex'
 import {
   cdxIconDownTriangle,
   cdxIconHeart,
   cdxIconLanguage,
+  cdxIconLogoWikipedia,
   cdxIconPause,
   cdxIconSettings,
   cdxIconShare,
@@ -21,6 +23,7 @@ import {
 } from '@wikimedia/codex-icons'
 
 import { useConfig } from '@/composables/useConfig'
+import { useWordmarkMainPageLink } from '@/composables/useWordmarkMainPageLink'
 import { CONFIG_THEME_MENU_ITEMS, wikiHostFromLang } from '@/config'
 
 import { chipMessages, formatChipMessage } from './chipI18n'
@@ -142,6 +145,12 @@ async function share(): Promise<void> {
   }
 }
 
+const mainPageLink = useWordmarkMainPageLink()
+
+/** Codex quiet icon-only button, as a link (it navigates). */
+const W_BUTTON_CLASSES =
+  'cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--action-default cdx-button--weight-quiet cdx-button--icon-only'
+
 const CHIP_LINK =
   'cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--size-small cdx-button--action-progressive cdx-button--weight-quiet ultra-title__chip'
 </script>
@@ -149,6 +158,15 @@ const CHIP_LINK =
 <template>
   <div class="ultra-title" :lang="props.lang" :dir="props.dir">
     <div class="ultra-title__row">
+      <!-- The Wikipedia W, as a quiet button to the Main Page, beside the title. -->
+      <RouterLink
+        :class="['ultra-title__home', W_BUTTON_CLASSES]"
+        :to="mainPageLink"
+        :aria-label="messages.mainPage"
+        :title="messages.mainPage"
+      >
+        <CdxIcon :icon="cdxIconLogoWikipedia" />
+      </RouterLink>
       <h1 class="ultra-title__heading" @click="expanded = !expanded">{{ props.title }}</h1>
       <CdxButton
         class="ultra-title__toggle"
@@ -273,7 +291,7 @@ const CHIP_LINK =
 
 .ultra-title__row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--spacing-50, 8px);
   padding-bottom: var(--spacing-50, 8px);
@@ -291,11 +309,47 @@ const CHIP_LINK =
   color: var(--color-emphasized, #101418);
   word-break: break-word;
   cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/*
+ * W button: quiet and subtle, as tall as the title's line (36px). At 27px the
+ * W's ink is the title's cap height (~17.6px). Pulled out so the W's ink, not
+ * the button's padding, lines up with the content edge.
+ */
+.ultra-title__home.cdx-button {
+  flex-shrink: 0;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  margin-inline-start: -5px;
+  color: var(--color-subtle, #54595d);
+  text-decoration: none;
+}
+
+.ultra-title__home.cdx-button:hover {
+  color: var(--color-base, #202122);
+  text-decoration: none;
+}
+
+.ultra-title__home.cdx-button :deep(.cdx-icon),
+.ultra-title__home.cdx-button :deep(.cdx-icon svg) {
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
+  min-height: 27px;
+}
+
+/* Optical centring: lift the W 1px so its ink centres on the title's capitals. */
+.ultra-title__home.cdx-button :deep(.cdx-icon svg) {
+  transform: translateY(-1px);
 }
 
 .ultra-title__toggle.cdx-button {
   flex-shrink: 0;
-  margin-top: 2px;
   color: var(--color-base, #202122);
 }
 

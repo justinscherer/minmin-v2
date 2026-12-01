@@ -8,12 +8,12 @@ definePage({
 })
 
 /**
- * Fork of ultra-minimal-nav: only the full Wikipedia logo at the top of the page;
+ * Fork of ultra-minimal-nav: no top chrome — the article title is first;
  * search moves to a floating bar at the bottom of the viewport that hides on
  * scroll down and slides back up on scroll up. Everything else (chips title,
  * trimmed lead, Quick facts, control panel) carries over.
  */
-import { computed, nextTick, provide, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { CdxProgressBar } from '@wikimedia/codex'
 import { cdxIconDownTriangle } from '@wikimedia/codex-icons'
@@ -37,9 +37,9 @@ import { wikiHostFromLang } from '@/config'
 import { chipMessages } from './chipI18n'
 import ControlPanel from './ControlPanel.vue'
 import { transformLead } from './leadTransform'
+import { outlineSubsections, watchH2Sections } from './sectionOutline'
 import { langDir, randomTopArticle, randomTopArticleIn } from './randomTopArticle'
 import BottomSearchBar, { BOTTOM_SEARCH_INSET } from './BottomSearchBar.vue'
-import LogoHeader from './LogoHeader.vue'
 import UltraArticleTitle from './UltraArticleTitle.vue'
 
 const route = useRoute()
@@ -106,6 +106,13 @@ provide(PROTOWIKI_IN_ARTICLE_WIKI_LINK, {
 
 const articleRef = ref<HTMLElement | null>(null)
 
+// Opening an H2 shows its opening paragraph + "Read more" (sectionOutline.ts).
+let stopWatchingH2: (() => void) | null = null
+onMounted(() => {
+  if (articleRef.value) stopWatchingH2 = watchH2Sections(articleRef.value, () => messages.value.readMore)
+})
+onBeforeUnmount(() => stopWatchingH2?.())
+
 /**
  * Section headings use Codex's small down triangle (as a CSS mask, so it
  * survives ArticleRenderer re-drawing the chevron on every toggle). CSS rotates
@@ -152,6 +159,10 @@ async function enhanceArticle(): Promise<void> {
     // The floating search bar covers the bottom of the viewport.
     bottomInset: BOTTOM_SEARCH_INSET,
   })
+  // Sub-sections (H3–H6) become collapsed headings inside each H2 section.
+  root
+    .querySelectorAll<HTMLElement>("section:not([data-mw-section-id='0']) > .protowiki-mobile-section-body")
+    .forEach((body) => outlineSubsections(body, messages.value.readMore))
   listenText.value = leadText(root)
 }
 
@@ -189,8 +200,12 @@ watch(
 
   <MobileWrapper>
     <ChromeWrapper skin="mobile" :last-edited-notice="true">
+      <!--
+        No top chrome at all: the W lives in the floating search bar. The slot
+        needs a real (empty) node — an empty slot falls back to ChromeHeader.
+      -->
       <template #header>
-        <LogoHeader :theme="theme" :lang="lang" :dir="dir" />
+        <span class="no-top-chrome" aria-hidden="true" />
       </template>
 
       <article
@@ -230,7 +245,7 @@ watch(
 <style scoped>
 /* Figma rev 6: 23px from the search field to the title; 16px side gutters. */
 .ultra-article {
-  padding: 23px var(--spacing-100, 16px) var(--spacing-100, 16px);
+  padding: var(--spacing-150, 24px) var(--spacing-100, 16px) var(--spacing-100, 16px);
   background-color: var(--background-color-base, #fff);
 }
 
@@ -281,6 +296,112 @@ watch(
   :deep(
     [dir='rtl'] .mw-parser-output .protowiki-mobile-h2--collapsed .protowiki-mobile-h2__chevron::before
   ) {
+  transform: rotate(90deg);
+}
+
+/*
+ * Sub-section headings (sectionOutline.ts): the wiki's own H3–H6 styles, made
+ * tappable, with the same small triangle as the H2s.
+ */
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-h) {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-50, 8px);
+  margin: 0;
+  padding: var(--spacing-50, 8px) 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A clear descending scale, so depth reads at a glance (bold sans, like Minerva). */
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h3.ultra-sub-h),
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h4.ultra-sub-h),
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h5.ultra-sub-h),
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h6.ultra-sub-h) {
+  font-family: var(--font-family-base, sans-serif);
+  font-weight: var(--font-weight-bold, 700);
+  line-height: var(--line-height-small, 1.4);
+  color: var(--color-emphasized, #101418);
+  border: 0;
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h3.ultra-sub-h) {
+  font-size: 1.125rem;
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h4.ultra-sub-h) {
+  font-size: 1rem;
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h5.ultra-sub-h) {
+  font-size: 0.9375rem;
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output h6.ultra-sub-h) {
+  font-size: 0.875rem;
+}
+
+/*
+ * Indent each sub-heading by its depth (set by sectionOutline.ts): 12px per
+ * level. Only headings indent; section text keeps the full column.
+ */
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-h) {
+  margin-inline-start: calc(var(--ultra-depth, 1) * 12px);
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-h--static) {
+  cursor: default;
+  /* Line up with the triangle-led headings around it (chevron box + margin + gap). */
+  padding-inline-start: calc(1.25rem + 2px + var(--spacing-50, 8px));
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-body--collapsed) {
+  display: none;
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-body) {
+  padding-bottom: var(--spacing-50, 8px);
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-h__label) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/*
+ * Same box as the H2 chevron (20px, 2px end margin, then the 8px gap), so
+ * every triangle sits the same distance from its own heading text at every
+ * indent level.
+ */
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-h__chevron) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-end: 2px;
+  opacity: 0.55;
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .ultra-sub-h__chevron::before) {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: var(--ultra-h2-triangle) center / contain no-repeat;
+  mask: var(--ultra-h2-triangle) center / contain no-repeat;
+  transition: transform 0.15s ease;
+}
+
+.ultra-article[data-skin='mobile']
+  :deep(.mw-parser-output .ultra-sub-h--collapsed .ultra-sub-h__chevron::before) {
+  transform: rotate(-90deg);
+}
+
+.ultra-article[data-skin='mobile']
+  :deep([dir='rtl'] .mw-parser-output .ultra-sub-h--collapsed .ultra-sub-h__chevron::before) {
   transform: rotate(90deg);
 }
 

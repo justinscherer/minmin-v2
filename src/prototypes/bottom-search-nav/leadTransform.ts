@@ -105,7 +105,13 @@ const MAX_IMAGE_VIEWPORT_SHARE = 0.3
 /** Wikimedia's standard thumbnail widths — other widths aren't served. */
 const THUMB_BUCKETS = [250, 330, 500, 960, 1280, 1920]
 
-const THUMB_SELECTOR = 'figure[typeof~="mw:File/Thumb"], figure[typeof~="mw:File/Frame"]'
+/** Every block image: thumbnails, framed and frameless figures. */
+const THUMB_SELECTOR = [
+  'figure[typeof~="mw:File/Thumb"]',
+  'figure[typeof~="mw:File/Frame"]',
+  'figure[typeof~="mw:File/Frameless"]',
+  'figure[typeof~="mw:File"]',
+].join(', ')
 
 function px(value: string): number {
   return parseFloat(value) || 0
@@ -137,10 +143,10 @@ function upgradeSource(img: HTMLImageElement, displayWidth: number): void {
 }
 
 /**
- * Size thumbnails from their width/height attributes, so the layout is right
- * before images load. Lead images span the full content width (cropped to 30%
- * of the viewport height when taller); other thumbnails get as close to full
- * width as they can without passing that height.
+ * Size article images from their width/height attributes, so the layout is
+ * right before images load: every image spans the full content width, cropped
+ * to 30% of the viewport height when taller. Galleries, tables and Quick facts
+ * keep their own layout.
  */
 export function sizeThumbnails(root: HTMLElement, contentWidth: number): void {
   const maxHeight = window.innerHeight * MAX_IMAGE_VIEWPORT_SHARE
@@ -152,20 +158,12 @@ export function sizeThumbnails(root: HTMLElement, contentWidth: number): void {
     if (!img || !w || !h) continue
 
     const maxWidth = contentWidth - frameWidth(figure, img)
-    let width: number
-    let height: number
-    if (figure.closest("section[data-mw-section-id='0']")) {
-      // Lead images always span the full content width; anything taller than
-      // the height cap is cropped (from the upper part, where faces usually are).
-      width = Math.round(maxWidth)
-      height = Math.round(Math.min((h * maxWidth) / w, maxHeight))
-      img.style.objectFit = 'cover'
-      img.style.objectPosition = 'center 25%'
-    } else {
-      const scale = Math.min(maxWidth / w, maxHeight / h)
-      width = Math.round(w * scale)
-      height = Math.round(h * scale)
-    }
+    // Every image spans the full content width; anything taller than the
+    // height cap is cropped (from the upper part, where faces usually are).
+    const width = Math.round(maxWidth)
+    const height = Math.round(Math.min((h * maxWidth) / w, maxHeight))
+    img.style.objectFit = 'cover'
+    img.style.objectPosition = 'center 25%'
     img.style.width = `${width}px`
     img.style.height = `${height}px`
     img.style.maxWidth = 'none'
@@ -260,7 +258,7 @@ function buildQuickFacts(infobox: HTMLElement, label: string): HTMLElement {
 }
 
 /** Clone of `el` keeping only its first `chars` characters of text. */
-function truncatedClone(el: HTMLElement, chars: number): HTMLElement {
+export function truncatedClone(el: HTMLElement, chars: number): HTMLElement {
   const clone = el.cloneNode(true) as HTMLElement
   // The original is hidden while candidates are measured — don't inherit that.
   clone.classList.remove(HIDDEN)
@@ -281,15 +279,28 @@ function truncatedClone(el: HTMLElement, chars: number): HTMLElement {
   return clone
 }
 
-function appendReadMore(el: HTMLElement, label: string, onClick: () => void): void {
-  // Trim trailing spaces / punctuation so the ellipsis sits on the last word.
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  let last: Text | null = null
-  let node: Node | null
-  while ((node = walker.nextNode())) if (node.textContent?.trim()) last = node as Text
-  if (last) last.textContent = (last.textContent ?? '').replace(/[\s,;:.、。،]+$/u, '')
-
-  el.append('… ')
+/**
+ * End `el` with an inline "Read more" button. With `ellipsis` (the text was
+ * cut) trailing punctuation goes and "…" marks the cut; without it (the text
+ * is complete and more content follows) the button just follows the last word.
+ */
+export function appendReadMore(
+  el: HTMLElement,
+  label: string,
+  onClick: () => void,
+  ellipsis = true,
+): void {
+  if (ellipsis) {
+    // Trim trailing spaces / punctuation so the ellipsis sits on the last word.
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let last: Text | null = null
+    let node: Node | null
+    while ((node = walker.nextNode())) if (node.textContent?.trim()) last = node as Text
+    if (last) last.textContent = (last.textContent ?? '').replace(/[\s,;:.、。،]+$/u, '')
+    el.append('… ')
+  } else {
+    el.append(' ')
+  }
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'ultra-read-more'
@@ -299,7 +310,7 @@ function appendReadMore(el: HTMLElement, label: string, onClick: () => void): vo
 }
 
 /** Word boundary at or before `n` (scripts without spaces keep `n`). */
-function wordBoundary(text: string, n: number): number {
+export function wordBoundary(text: string, n: number): number {
   const space = text.lastIndexOf(' ', n)
   return space > n - 30 && space > 0 ? space : n
 }
