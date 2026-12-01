@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
- * Ultra-minimal header (Figma "min min rev 6"): just a full-width search field
- * with the Wikipedia "W" as its icon. Tapping it opens Minerva's full-screen
- * search overlay for the wiki being read.
+ * Ultra-minimal header (Figma "min min rev 6"): the Wikipedia "W" as a quiet
+ * icon button (to the Main Page) beside a search field. Tapping the field
+ * opens Minerva's full-screen search overlay for the wiki being read.
  */
 import { computed, ref } from 'vue'
-import { CdxSearchInput } from '@wikimedia/codex'
+import { RouterLink } from 'vue-router'
+import { CdxIcon, CdxTextInput } from '@wikimedia/codex'
 import { cdxIconLogoWikipedia } from '@wikimedia/codex-icons'
 
 import MobileSearchOverlay from '@/components/search/MobileSearchOverlay.vue'
+import { useWordmarkMainPageLink } from '@/composables/useWordmarkMainPageLink'
 import type { Theme } from '@/theme'
 
 import { chipMessages } from './chipI18n'
@@ -19,6 +21,11 @@ const props = withDefaults(
 )
 
 const messages = computed(() => chipMessages(props.lang))
+const mainPageLink = useWordmarkMainPageLink()
+
+/** Codex quiet icon-only button, as a link (it navigates). */
+const W_BUTTON_CLASSES =
+  'cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--action-default cdx-button--weight-quiet cdx-button--size-large cdx-button--icon-only'
 const searchOpen = ref(false)
 
 function openSearch(event?: Event): void {
@@ -29,15 +36,27 @@ function openSearch(event?: Event): void {
 
 <template>
   <header class="ultra-header" data-skin="mobile" :data-theme="props.theme">
-    <div class="ultra-header__search" :lang="props.lang" :dir="props.dir" @click="openSearch">
-      <CdxSearchInput
-        model-value=""
-        :start-icon="cdxIconLogoWikipedia"
-        :placeholder="messages.searchOverlayPlaceholder"
-        :aria-label="messages.searchOverlayPlaceholder"
-        @focus="openSearch"
-        @keydown.enter.prevent="openSearch"
-      />
+    <div class="ultra-header__bar" :lang="props.lang" :dir="props.dir">
+      <RouterLink
+        :class="['ultra-header__home', W_BUTTON_CLASSES]"
+        :to="mainPageLink"
+        :aria-label="messages.mainPage"
+        :title="messages.mainPage"
+      >
+        <CdxIcon :icon="cdxIconLogoWikipedia" />
+      </RouterLink>
+
+      <div class="ultra-header__search" @click="openSearch">
+        <!-- A plain search-type field: no magnifier icon, the W carries the brand. -->
+        <CdxTextInput
+          model-value=""
+          input-type="search"
+          :placeholder="messages.searchOverlayPlaceholder"
+          :aria-label="messages.searchOverlayPlaceholder"
+          @focus="openSearch"
+          @keydown.enter.prevent="openSearch"
+        />
+      </div>
     </div>
   </header>
 
@@ -65,19 +84,48 @@ function openSearch(event?: Event): void {
   cursor: text;
 }
 
-/* The W is the brand mark here, so give it full text colour. */
-.ultra-header__search :deep(.cdx-text-input__start-icon) {
+/* W button + search field on one row; the field takes the rest of the width. */
+.ultra-header__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-50, 8px);
+}
+
+.ultra-header__search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Quiet and subtle: low-emphasis icon colour, no fill until hover. */
+.ultra-header__home.cdx-button {
+  flex-shrink: 0;
+  color: var(--color-subtle, #54595d);
+  text-decoration: none;
+}
+
+.ultra-header__home.cdx-button:hover {
   color: var(--color-base, #202122);
+  text-decoration: none;
 }
 
-/* RTL wikis: Codex's RTL stylesheet isn't loaded, so mirror the icon by hand. */
-.ultra-header__search[dir='rtl'] :deep(.cdx-text-input__start-icon) {
-  right: 9px;
-  left: auto;
+/*
+ * Large button; the W is 10px taller than Codex's 20px medium icon. The icon
+ * is square, so width follows height and the aspect ratio holds.
+ */
+.ultra-header__home.cdx-button :deep(.cdx-icon) {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
 }
 
-.ultra-header__search[dir='rtl'] :deep(.cdx-text-input__input) {
-  padding-right: 36px;
-  padding-left: 8px;
+.ultra-header__home.cdx-button :deep(.cdx-icon svg) {
+  width: 30px;
+  height: 30px;
+  /*
+   * Optical centring: the W's ink sits ~0.75px below the middle of its square
+   * icon box at this size, so lift it to line up with the search field's centre.
+   */
+  transform: translateY(-0.75px);
 }
 </style>

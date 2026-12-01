@@ -17,6 +17,7 @@ definePage({
 import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { CdxProgressBar } from '@wikimedia/codex'
+import { cdxIconDownTriangle } from '@wikimedia/codex-icons'
 
 import ArticleLoadErrorMessage from '@/components/article/ArticleLoadErrorMessage.vue'
 import ArticleRenderer from '@/components/article/ArticleRenderer.vue'
@@ -99,6 +100,15 @@ provide(PROTOWIKI_IN_ARTICLE_WIKI_LINK, {
 
 const articleRef = ref<HTMLElement | null>(null)
 
+/**
+ * Section headings use Codex's small down triangle (as a CSS mask, so it
+ * survives ArticleRenderer re-drawing the chevron on every toggle). CSS rotates
+ * it to point at the heading while collapsed.
+ */
+const H2_TRIANGLE = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${cdxIconDownTriangle}</svg>`,
+)}")`
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 /** Lead paragraphs as plain text (no reference markers) for Listen. */
@@ -175,7 +185,13 @@ watch(
         <UltraHeader :theme="theme" :lang="lang" :dir="dir" />
       </template>
 
-      <article ref="articleRef" class="article ultra-article" data-skin="mobile" :data-theme="theme">
+      <article
+        ref="articleRef"
+        class="article ultra-article"
+        data-skin="mobile"
+        :data-theme="theme"
+        :style="{ '--ultra-h2-triangle': H2_TRIANGLE }"
+      >
         <UltraArticleTitle
           :title="displayTitle"
           :lang="lang"
@@ -217,6 +233,42 @@ watch(
   display: none;
 }
 
+/* No rule under collapsed section headings — the list reads as one block. */
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .protowiki-mobile-h2--collapsed) {
+  border-bottom: 0;
+}
+
+/*
+ * Small triangle instead of the chevron: points at the heading text while
+ * collapsed (right, or left on RTL wikis), down when expanded.
+ */
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .protowiki-mobile-h2__chevron svg) {
+  display: none;
+}
+
+.ultra-article[data-skin='mobile'] :deep(.mw-parser-output .protowiki-mobile-h2__chevron::before) {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: var(--ultra-h2-triangle) center / contain no-repeat;
+  mask: var(--ultra-h2-triangle) center / contain no-repeat;
+  transition: transform 0.15s ease;
+}
+
+.ultra-article[data-skin='mobile']
+  :deep(.mw-parser-output .protowiki-mobile-h2--collapsed .protowiki-mobile-h2__chevron::before) {
+  transform: rotate(-90deg);
+}
+
+.ultra-article[data-skin='mobile']
+  :deep(
+    [dir='rtl'] .mw-parser-output .protowiki-mobile-h2--collapsed .protowiki-mobile-h2__chevron::before
+  ) {
+  transform: rotate(90deg);
+}
+
 /* Lead trimming (leadTransform.ts). */
 .ultra-article :deep(.ultra-lead-hidden) {
   display: none !important;
@@ -229,33 +281,12 @@ watch(
   background: none;
   color: var(--color-progressive, #36c);
   font: inherit;
+  font-weight: var(--font-weight-bold, 700);
   cursor: pointer;
 }
 
 .ultra-article :deep(.ultra-read-more:hover) {
   text-decoration: underline;
-}
-
-/* Infobox image, lifted out to sit after the first paragraph. */
-.ultra-article :deep(.ultra-lead-image) {
-  margin: 0 0 var(--spacing-100, 16px);
-}
-
-.ultra-article :deep(.ultra-lead-image img) {
-  display: block;
-  max-width: 100%;
-  max-height: 260px;
-  width: auto;
-  height: auto;
-  margin-inline: auto;
-}
-
-.ultra-article :deep(.ultra-lead-image figcaption) {
-  margin-top: var(--spacing-25, 4px);
-  color: var(--color-subtle, #54595d);
-  font-size: var(--font-size-small, 14px);
-  line-height: var(--line-height-small, 1.375);
-  text-align: center;
 }
 
 /* Quick facts: the rest of the infobox, full width once opened. */

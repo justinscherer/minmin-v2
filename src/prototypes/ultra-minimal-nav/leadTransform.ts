@@ -3,7 +3,10 @@ import { mobileH2ChevronSvg } from '@/components/article/shared/mobileH2CodexIco
 /**
  * Ultra-minimal lead section, applied to the rendered parser output:
  *
- *  1. The infobox's main image moves to just after the first paragraph.
+ *  0. Hatnotes / disambiguation notices above the first paragraph are removed.
+ *  1. The infobox's main image moves to just after the first paragraph, as a
+ *     standard thumbnail; every thumbnail is sized to the content width,
+ *     capped at 30% of the viewport height.
  *  2. The rest of the infobox collapses into an h2-style "Quick facts" section
  *     at the end of the lead.
  *  3. The lead text is cut so the first article sections are visible above the
@@ -56,49 +59,157 @@ function findCaption(infobox: HTMLElement, img: HTMLImageElement): string {
   return text.length > 0 && text.length < 300 ? text : ''
 }
 
-/** Lift the image out of the infobox into its own figure. */
+/**
+ * Lift the image out of the infobox into a standard wiki thumbnail — the same
+ * Parsoid markup as the article's own images, so the skin's thumbnail styles
+ * (frame, centring, caption) apply to it too.
+ */
 function extractLeadImage(infobox: HTMLElement): HTMLElement | null {
   const img = findInfoboxImage(infobox)
   if (!img) return null
 
   const figure = document.createElement('figure')
-  figure.className = 'ultra-lead-image'
+  figure.setAttribute('typeof', 'mw:File/Thumb')
+  figure.className = 'mw-default-size ultra-lead-image'
+
+  // A span, not the original file-page link: a tap shouldn't leave the prototype.
+  const wrapper = document.createElement('span')
   const clone = img.cloneNode(true) as HTMLImageElement
   clone.removeAttribute('style')
+  clone.classList.add('mw-file-element')
   clone.loading = 'eager'
-  figure.appendChild(clone)
+  wrapper.appendChild(clone)
+  figure.appendChild(wrapper)
 
-  const caption = findCaption(infobox, img)
+  const rawCaption = findCaption(infobox, img)
+  const caption = rawCaption.replace(/\[\d+\]/g, '').trim()
   if (caption) {
     const figcaption = document.createElement('figcaption')
-    figcaption.textContent = caption.replace(/\[\d+\]/g, '').trim()
+    figcaption.textContent = caption
     figure.appendChild(figcaption)
   }
 
   // Drop the image (and its row, when the row holds nothing else) from Quick facts.
   const row = img.closest('tr')
-  const rowText = (row?.textContent ?? '').replace(caption, '').trim()
+  const rowText = (row?.textContent ?? '').replace(rawCaption, '').trim()
   if (row && rowText.length < 40) row.remove()
   else (img.closest('[typeof^="mw:File"], figure, a') ?? img).remove()
 
   return figure
 }
 
-/** Largest display size for the lead image (matches the CSS max-height). */
-const LEAD_IMAGE_MAX_HEIGHT = 260
+/** Thumbnails may be at most this share of the viewport height. */
+const MAX_IMAGE_VIEWPORT_SHARE = 0.3
+/** Wikimedia's standard thumbnail widths — other widths aren't served. */
+const THUMB_BUCKETS = [250, 330, 500, 960, 1280, 1920]
+
+const THUMB_SELECTOR = 'figure[typeof~="mw:File/Thumb"], figure[typeof~="mw:File/Frame"]'
+
+function px(value: string): number {
+  return parseFloat(value) || 0
+}
+
+/** Horizontal space the thumbnail frame adds around the image itself. */
+function frameWidth(figure: HTMLElement, img: HTMLImageElement): number {
+  let extra = 0
+  for (const el of [figure, img.parentElement, img]) {
+    if (!el || (el !== figure && !figure.contains(el))) continue
+    const cs = getComputedStyle(el)
+    extra += px(cs.paddingLeft) + px(cs.paddingRight)
+    extra += px(cs.borderLeftWidth) + px(cs.borderRightWidth)
+    if (el === img) extra += px(cs.marginLeft) + px(cs.marginRight)
+  }
+  return extra
+}
+
+/** Swap in a larger standard-width thumbnail when the image is shown bigger. */
+function upgradeSource(img: HTMLImageElement, displayWidth: number): void {
+  const fileWidth = Number(img.getAttribute('data-file-width')) || Infinity
+  const src = img.getAttribute('src') ?? ''
+  if (!/\/thumb\//.test(src) || !/\/\d+px-/.test(src)) return
+  const needed = displayWidth * (window.devicePixelRatio || 1)
+  const bucket = THUMB_BUCKETS.find((b) => b >= needed) ?? THUMB_BUCKETS[THUMB_BUCKETS.length - 1]
+  if (bucket >= fileWidth) return // the srcset already tops out at the original
+  img.setAttribute('src', src.replace(/\/\d+px-/, `/${bucket}px-`))
+  img.removeAttribute('srcset')
+}
 
 /**
- * Give the image a fixed size from its width/height attributes, so layout is
- * right before it loads — truncation measures it straight away.
+ * Size thumbnails from their width/height attributes, so the layout is right
+ * before images load. Lead images span the full content width (cropped to 30%
+ * of the viewport height when taller); other thumbnails get as close to full
+ * width as they can without passing that height.
  */
-function sizeLeadImage(figure: HTMLElement, containerWidth: number): void {
-  const img = figure.querySelector('img')
-  const w = Number(img?.getAttribute('width'))
-  const h = Number(img?.getAttribute('height'))
-  if (!img || !w || !h) return
-  const scale = Math.min(1, containerWidth / w, LEAD_IMAGE_MAX_HEIGHT / h)
-  img.style.width = `${Math.round(w * scale)}px`
-  img.style.height = `${Math.round(h * scale)}px`
+export function sizeThumbnails(root: HTMLElement, contentWidth: number): void {
+  const maxHeight = window.innerHeight * MAX_IMAGE_VIEWPORT_SHARE
+  for (const figure of Array.from(root.querySelectorAll<HTMLElement>(THUMB_SELECTOR))) {
+    if (figure.closest('.gallery, .ultra-quick-facts, table')) continue
+    const img = figure.querySelector<HTMLImageElement>('img')
+    const w = Number(img?.getAttribute('width'))
+    const h = Number(img?.getAttribute('height'))
+    if (!img || !w || !h) continue
+
+    const maxWidth = contentWidth - frameWidth(figure, img)
+    let width: number
+    let height: number
+    if (figure.closest("section[data-mw-section-id='0']")) {
+      // Lead images always span the full content width; anything taller than
+      // the height cap is cropped (from the upper part, where faces usually are).
+      width = Math.round(maxWidth)
+      height = Math.round(Math.min((h * maxWidth) / w, maxHeight))
+      img.style.objectFit = 'cover'
+      img.style.objectPosition = 'center 25%'
+    } else {
+      const scale = Math.min(maxWidth / w, maxHeight / h)
+      width = Math.round(w * scale)
+      height = Math.round(h * scale)
+    }
+    img.style.width = `${width}px`
+    img.style.height = `${height}px`
+    img.style.maxWidth = 'none'
+    if (width > w) upgradeSource(img, width)
+
+    // Centred on its own line, like a lead image, instead of floated.
+    figure.style.float = 'none'
+    figure.style.clear = 'both'
+    figure.style.marginInline = 'auto'
+  }
+}
+
+/**
+ * Hatnotes and disambiguation notices ("For other uses, see …") that sit
+ * between the title and the first paragraph. Class names differ per wiki.
+ */
+const NOTE_SELECTOR = [
+  '.hatnote',
+  '.dablink',
+  '.rellink',
+  '.homonymie',
+  '.bandeau-homonymie',
+  '.hinweisbaustein',
+  '.disambig',
+  '[class*="hatnote"]',
+  '[class*="disambig"]',
+  '[role="note"]',
+].join(', ')
+
+function suppressLeadNotes(lead: HTMLElement): void {
+  for (const child of Array.from(lead.children)) {
+    if (
+      child.tagName === 'P' &&
+      !child.classList.contains('mw-empty-elt') &&
+      (child.textContent ?? '').trim()
+    ) {
+      break // reached the article text
+    }
+    if (child.matches(NOTE_SELECTOR)) {
+      child.remove()
+      continue
+    }
+    // Notes wrapped in a container that holds nothing else.
+    const inner = child.querySelector(NOTE_SELECTOR)
+    if (inner && inner.textContent?.trim() === child.textContent?.trim()) child.remove()
+  }
 }
 
 /** Collapsed h2-style section, built with the same classes as the article's own. */
@@ -210,6 +321,8 @@ export function transformLead(root: HTMLElement, options: LeadTransformOptions):
   if (!lead || lead.dataset.ultraLead) return
   lead.dataset.ultraLead = 'done'
 
+  suppressLeadNotes(lead)
+
   // 1 + 2: image after the first paragraph, the rest of the infobox into Quick facts.
   const infobox = Array.from(lead.children).find(isInfobox) as HTMLElement | undefined
   let quickFacts: HTMLElement | null = null
@@ -219,11 +332,13 @@ export function transformLead(root: HTMLElement, options: LeadTransformOptions):
     if (image) {
       if (first) first.insertAdjacentElement('afterend', image)
       else lead.prepend(image)
-      sizeLeadImage(image, lead.clientWidth)
     }
     quickFacts = buildQuickFacts(infobox, options.quickFactsLabel)
     lead.appendChild(quickFacts)
   }
+
+  // Before measuring the fold: images take their final size now.
+  sizeThumbnails(root, lead.clientWidth)
 
   // 3: where must the fold be? Bottom of the Nth section heading after the lead.
   const headings = Array.from(

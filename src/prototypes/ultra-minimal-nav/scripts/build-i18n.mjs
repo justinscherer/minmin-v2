@@ -37,13 +37,14 @@ const MW_MESSAGES = {
   signIn: 'mobile-frontend-main-menu-login', // Log in (en overridden to Figma's "Sign in")
   settings: 'mobile-frontend-main-menu-settings', // Settings
   donate: 'sitesupport', // Donate
+  mainPage: 'mainpage-description', // Main page
 }
 
 /** Same wording as `languages`; older, so translated in more languages. */
 const LANGUAGES_FALLBACK = 'vector-language-button-label'
 
 /** Fetched parsed (they use {{GRAMMAR}} / {{SITENAME}}, and take no arguments). */
-const PARSED = new Set(['searchPlaceholder', 'searchOverlayPlaceholder', 'donate'])
+const PARSED = new Set(['searchPlaceholder', 'searchOverlayPlaceholder', 'donate', 'mainPage'])
 
 /**
  * Hand translations where translatewiki has none, the fallback is another
@@ -268,6 +269,7 @@ export interface ChipMessages {
   signIn: string
   settings: string
   donate: string
+  mainPage: string
   donations: string
   goodArticle: string
   featuredArticle: string
