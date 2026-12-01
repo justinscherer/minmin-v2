@@ -107,6 +107,21 @@ const ADULT_ITEMS = new Set([
   'Q172067', // hentai
   'Q1027930', // webcam model
   'Q5873', // sexual intercourse
+  // Sex acts and practices. Deliberately NOT orientation, identity, anatomy,
+  // sex education or animal behaviour (homosexuality, lesbian, adolescent
+  // sexuality, sex organ, biological sex, homosexual behaviour in animals…).
+  'Q608', // human sexual behavior (catches oral/anal sex, masturbation, positions…)
+  'Q8394', // sex position (69, woman on top, …)
+  'Q8396', // masturbation
+  'Q782623', // autoeroticism
+  'Q2122', // oral sex
+  'Q8398', // anal sex
+  'Q484744', // anal eroticism
+  'Q1840469', // non-penetrative sex
+  'Q47469908', // same-sex sexual practices (the acts, not homosexuality Q6636)
+  'Q1974238', // erotic massage
+  'Q57772282', // domination and submission practice (BDSM)
+  'Q178059', // paraphilia
 ])
 const ADULT_PROPERTIES = ['P31', 'P279', 'P136', 'P921', 'P101']
 /**
