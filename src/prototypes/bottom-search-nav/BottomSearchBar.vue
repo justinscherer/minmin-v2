@@ -12,7 +12,7 @@ export const BOTTOM_SEARCH_INSET = 64
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { CdxButton, CdxIcon, CdxSearchInput } from '@wikimedia/codex'
-import { cdxIconEdit } from '@wikimedia/codex-icons'
+import { cdxIconEdit, cdxIconLogoWikipedia } from '@wikimedia/codex-icons'
 
 import MobileSearchOverlay from '@/components/search/MobileSearchOverlay.vue'
 import type { Theme } from '@/theme'
@@ -75,8 +75,10 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
     @focusin="visible = true"
   >
     <div class="bottom-search__field" @click="openSearch">
+      <!-- The Wikipedia W in place of the search icon. -->
       <CdxSearchInput
         model-value=""
+        :start-icon="cdxIconLogoWikipedia"
         :placeholder="messages.searchOverlayPlaceholder"
         :aria-label="messages.searchOverlayPlaceholder"
         @focus="openSearch"
@@ -159,7 +161,9 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
   cursor: text;
 }
 
+/* The W is the brand mark here, so it takes full text colour. */
 .bottom-search__field :deep(.cdx-text-input__start-icon) {
+  color: var(--color-base, #202122);
   left: 13px;
 }
 
