@@ -27,9 +27,10 @@ import { useWikiPrototypeNavigation } from '@/composables/useWikiPrototypeNaviga
 import { VISUAL_EDITOR_TEMPLATE_PATH } from '@/composables/webTemplatePaths'
 import { wikiHostFromLang } from '@/config'
 
+import ControlPanel from './ControlPanel.vue'
 import MinimalArticleTitle from './MinimalArticleTitle.vue'
 import MinimalMinervaHeader from './MinimalMinervaHeader.vue'
-import { langDir, randomTopArticle } from './randomTopArticle'
+import { langDir, randomTopArticle, randomTopArticleIn } from './randomTopArticle'
 
 const route = useRoute()
 const theme = useTheme()
@@ -60,12 +61,23 @@ const displayTitle = ref(requestedTitle.value)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
+function go(title: string, targetLang: string): void {
+  navigateToWikiPrototype(route.path, title, { lang: targetLang })
+  window.scrollTo({ top: 0 })
+}
+
 /** Open a title on the wiki currently being read. */
 function openTitle(title: string | null | undefined): void {
   const trimmed = title?.trim()
-  if (!trimmed) return
-  navigateToWikiPrototype(route.path, trimmed, { lang: lang.value })
-  window.scrollTo({ top: 0 })
+  if (trimmed) go(trimmed, lang.value)
+}
+
+/** Control panel: random top-100 article in `pickLang`, or in any wiki when null. */
+function pickArticle(pickLang: string | null): void {
+  const pick = pickLang
+    ? randomTopArticleIn(pickLang, displayTitle.value)
+    : randomTopArticle()
+  if (pick) go(pick.title, pick.lang)
 }
 
 // Header search and in-article links stay inside this prototype.
@@ -130,6 +142,8 @@ function onEdit(): void {
 </script>
 
 <template>
+  <ControlPanel :lang="lang" :title="displayTitle" @pick="pickArticle" />
+
   <MobileWrapper>
     <ChromeWrapper skin="mobile" :last-edited-notice="true">
       <template #header>

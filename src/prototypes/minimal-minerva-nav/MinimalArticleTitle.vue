@@ -5,7 +5,7 @@
  * Minerva tab strip and page-actions toolbar.
  */
 import { computed, ref, watch } from 'vue'
-import { CdxButton, CdxDialog, CdxIcon } from '@wikimedia/codex'
+import { CdxButton, CdxDialog, CdxIcon, CdxPopover } from '@wikimedia/codex'
 import {
   cdxIconBookmark,
   cdxIconBookmarkOutline,
@@ -35,6 +35,10 @@ const emit = defineEmits<{ edit: [] }>()
 const tags = ref<ArticleTagData | null>(null)
 const saved = ref(false)
 const languagesOpen = ref(false)
+const qualityOpen = ref(false)
+const qualityChipRef = ref<InstanceType<typeof CdxButton> | null>(null)
+const rootRef = ref<HTMLElement | null>(null)
+const qualityPlacement = ref<'bottom-start' | 'bottom-end' | 'bottom'>('bottom-start')
 const shareNote = ref('')
 
 let controller: AbortController | null = null
@@ -45,6 +49,7 @@ watch(
     controller = new AbortController()
     tags.value = null
     saved.value = false
+    qualityOpen.value = false
     if (!title) return
     try {
       tags.value = await fetchArticleTags(title, lang, controller.signal)
@@ -65,11 +70,34 @@ const qualityLabel = computed(() =>
     ? messages.value.featuredArticle
     : messages.value.goodArticle,
 )
-const qualityUrl = computed(() =>
-  tags.value?.quality === 'featured'
-    ? `${wikiBase.value}Wikipedia:Featured_articles`
-    : `${wikiBase.value}Wikipedia:Good_articles`,
-)
+/** Placeholder copy for the quality popover — real content TBD. */
+const QUALITY_POPOVER_TEXT =
+  'Placeholder: a short explanation of what this rating means and how editors decide it goes here.'
+const QUALITY_POPOVER_CTA = { label: 'Learn more', actionType: 'progressive' as const }
+/** Matches the popover's CSS max-width below. */
+const QUALITY_POPOVER_WIDTH = 320
+
+/**
+ * Codex's popover only keeps itself inside the viewport, not the phone
+ * column, so pick the side with room: open rightward from the chip, else
+ * leftward, else centred.
+ */
+function toggleQuality(): void {
+  const chip = (qualityChipRef.value?.$el as HTMLElement | undefined)?.getBoundingClientRect()
+  const column = rootRef.value?.getBoundingClientRect()
+  if (chip && column) {
+    const rtl = props.dir === 'rtl'
+    const roomAfter = rtl ? chip.right - column.left : column.right - chip.left
+    const roomBefore = rtl ? column.right - chip.left : chip.right - column.left
+    qualityPlacement.value =
+      roomAfter >= QUALITY_POPOVER_WIDTH
+        ? 'bottom-start'
+        : roomBefore >= QUALITY_POPOVER_WIDTH
+          ? 'bottom-end'
+          : 'bottom'
+  }
+  qualityOpen.value = !qualityOpen.value
+}
 
 function label(message: string, n: number): string {
   return formatChipMessage(message, n, props.lang)
@@ -94,7 +122,7 @@ async function share(): Promise<void> {
 <template>
   <!-- lang + dir here flip the whole block for RTL wikis: title to the right,
        Save / Edit to the left, chips flowing from the right. -->
-  <div class="minimal-title" :lang="props.lang" :dir="props.dir">
+  <div ref="rootRef" class="minimal-title" :lang="props.lang" :dir="props.dir">
     <div class="minimal-title__row">
       <h1 class="minimal-title__heading">
         {{ props.title }}
@@ -138,16 +166,20 @@ async function share(): Promise<void> {
         {{ label(messages.discussions, tags.discussions) }}
       </a>
 
-      <a
+      <CdxButton
         v-if="tags.quality"
-        class="cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--size-small cdx-button--action-progressive cdx-button--weight-quiet minimal-title__tag"
-        :href="qualityUrl"
-        target="_blank"
-        rel="noopener"
+        ref="qualityChipRef"
+        class="minimal-title__tag"
+        size="small"
+        action="progressive"
+        weight="quiet"
+        aria-haspopup="dialog"
+        :aria-expanded="qualityOpen"
+        @click="toggleQuality"
       >
         <CdxIcon :icon="cdxIconStar" />
         {{ qualityLabel }}
-      </a>
+      </CdxButton>
 
       <CdxButton
         class="minimal-title__tag"
@@ -160,6 +192,21 @@ async function share(): Promise<void> {
         {{ shareNote || label(messages.shares, props.shareCount ?? 25) }}
       </CdxButton>
     </div>
+
+    <CdxPopover
+      v-model:open="qualityOpen"
+      class="minimal-title__quality-popover"
+      :anchor="qualityChipRef"
+      :title="qualityLabel"
+      :icon="cdxIconStar"
+      :use-close-button="true"
+      :primary-action="QUALITY_POPOVER_CTA"
+      :placement="qualityPlacement"
+      :render-in-place="true"
+      @primary="qualityOpen = false"
+    >
+      {{ QUALITY_POPOVER_TEXT }}
+    </CdxPopover>
 
     <CdxDialog
       v-model:open="languagesOpen"
@@ -179,6 +226,18 @@ async function share(): Promise<void> {
     </CdxDialog>
   </div>
 </template>
+
+<style>
+/*
+ * Keep the quality popover inside the 412px phone column (Codex's 512px max
+ * would spill into the gutter). !important beats the inline max-width Codex's
+ * floating-ui sizing writes. Unscoped — CdxPopover's root doesn't carry this
+ * component's scope attribute.
+ */
+.cdx-popover.minimal-title__quality-popover {
+  max-width: min(320px, calc(100vw - 32px)) !important;
+}
+</style>
 
 <style scoped>
 .minimal-title {

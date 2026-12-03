@@ -6,6 +6,7 @@
 import { ref } from 'vue'
 import { CdxButton, CdxDialog, CdxField, CdxIcon, CdxPopover, CdxRadio } from '@wikimedia/codex'
 import {
+  cdxIconDownTriangle,
   cdxIconHeart,
   cdxIconSettings,
   cdxIconUserAvatar,
@@ -41,6 +42,8 @@ function openSettings(): void {
     @click="open = !open"
   >
     <CdxIcon :icon="cdxIconUserAvatar" />
+    <!-- Production Minerva's small expand caret beside the avatar. -->
+    <CdxIcon class="minimal-user-menu__caret" :icon="cdxIconDownTriangle" size="x-small" />
   </CdxButton>
 
   <CdxPopover
@@ -106,6 +109,16 @@ function openSettings(): void {
 </style>
 
 <style scoped>
+/* Avatar + caret sit tight together, like production's account button. */
+.minimal-user-menu__trigger.cdx-button {
+  gap: 2px;
+  padding-inline: var(--spacing-25, 4px);
+}
+
+.minimal-user-menu__caret {
+  color: var(--color-subtle, #54595d);
+}
+
 .minimal-user-menu__list {
   margin: 0;
   padding: 1px;

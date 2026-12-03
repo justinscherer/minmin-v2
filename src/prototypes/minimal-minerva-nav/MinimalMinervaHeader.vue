@@ -42,7 +42,7 @@ function openSearch(event?: Event): void {
 <template>
   <header class="minimal-header" data-skin="mobile" :data-theme="props.theme">
     <div class="minimal-header__bar">
-      <!-- Invisible spacer the width of the account button keeps the wordmark centred. -->
+      <!-- Invisible spacer the width of the account button (avatar + caret) keeps the wordmark centred. -->
       <span class="minimal-header__spacer" aria-hidden="true" />
 
       <RouterLink class="minimal-header__brand" :to="mainPageLink" aria-label="Visit the main page">
@@ -90,7 +90,7 @@ function openSearch(event?: Event): void {
 }
 
 .minimal-header__spacer {
-  flex: 0 0 32px;
+  flex: 0 0 48px;
   height: 32px;
 }
 
@@ -115,7 +115,7 @@ function openSearch(event?: Event): void {
 .minimal-header__account {
   position: relative;
   display: flex;
-  flex: 0 0 32px;
+  flex: 0 0 48px;
   justify-content: flex-end;
 }
 

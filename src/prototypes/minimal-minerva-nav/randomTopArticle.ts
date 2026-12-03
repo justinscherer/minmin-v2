@@ -25,3 +25,10 @@ const RTL_LANGS = new Set(['ar', 'arz', 'fa', 'he', 'ur', 'azb', 'ckb', 'ps', 'y
 export function langDir(lang: string): 'ltr' | 'rtl' {
   return topWiki(lang)?.dir ?? (RTL_LANGS.has(lang) ? 'rtl' : 'ltr')
 }
+
+/** Random top-100 article from one wiki, avoiding `exclude` when possible. */
+export function randomTopArticleIn(lang: string, exclude?: string): PickedArticle | null {
+  const list = (TOP_ARTICLES[lang] ?? []).filter((a) => a.title !== exclude)
+  if (!list.length) return null
+  return { lang, title: list[Math.floor(Math.random() * list.length)].title }
+}
