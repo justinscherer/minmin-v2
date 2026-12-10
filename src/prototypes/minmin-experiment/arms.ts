@@ -19,13 +19,13 @@ export const ARMS: ArmInfo[] = [
   },
   {
     value: 'v1',
-    label: 'Treatment A — minmin v1',
-    description: 'Minerva header; title row with save, edit, languages and discussions',
+    label: 'Treatment A',
+    description: 'Minimal header with search field; languages, discussions and share chips',
   },
   {
     value: 'v2',
-    label: 'Treatment B — minmin v2',
-    description: 'Minimal header with search field; quality and share chips',
+    label: 'Treatment B',
+    description: 'Treatment A plus the Good / Featured article chip',
   },
 ]
 

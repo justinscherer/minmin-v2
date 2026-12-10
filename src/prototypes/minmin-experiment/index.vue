@@ -233,22 +233,18 @@ function onEdit(): void {
     </ChromeWrapper>
 
     <!--
-      Treatment A (minmin v1) keeps the production Minerva header; Treatment B
-      (minmin v2) swaps in the minimal header with the search field. Both use
-      the minimal title row — v1 with the languages + discussions chips only.
+      Treatments A and B share the minimal header with the search field and the
+      minimal title row (languages, discussions, share). B adds the Good /
+      Featured article chip.
     -->
     <ChromeWrapper v-else class="minmin-chrome" skin="mobile" :last-edited-notice="true">
-      <template v-if="arm === 'v2'" #header>
+      <template #header>
         <MinimalMinervaHeader :theme="theme" :lang="lang" :dir="dir" />
-      </template>
-      <template v-else #user-menu>
-        <ProductionUserMenu :title="displayTitle" :lang="lang" />
       </template>
 
       <article
         ref="articleRef"
         class="article minimal-article"
-        :class="{ 'minimal-article--v1': arm === 'v1' }"
         data-skin="mobile"
         :data-theme="theme"
       >
@@ -256,7 +252,7 @@ function onEdit(): void {
           :title="displayTitle"
           :lang="lang"
           :dir="dir"
-          :chips="arm"
+          :quality-badge="arm === 'v2'"
           @edit="onEdit"
         />
 
@@ -281,7 +277,7 @@ function onEdit(): void {
 <style scoped>
 /*
  * Logged-out production Minerva has no notifications bell; ProtoWiki's stock
- * Minerva header always draws one. Hide it here (control + v1 headers).
+ * Minerva header always draws one. Hide it here (control header).
  */
 .minmin-chrome :deep(.minerva-chrome-header__right [aria-label='Notifications']) {
   display: none;
@@ -296,11 +292,6 @@ function onEdit(): void {
 .minimal-article {
   padding: var(--spacing-200, 32px) var(--spacing-100, 16px) var(--spacing-100, 16px);
   background-color: var(--background-color-base, #fff);
-}
-
-/* v1 Figma (1332:2911): title sits 20px under the 55px Minerva header bar. */
-.minimal-article--v1 {
-  padding-top: var(--spacing-125, 20px);
 }
 
 .minimal-article__body {

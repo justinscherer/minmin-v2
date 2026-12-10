@@ -2,8 +2,8 @@
 /**
  * Article title row for the minimal header: title with Save + Edit on the right,
  * then a wrap of chips in place of the Minerva tab strip and page-actions
- * toolbar. `chips="v1"` (Treatment A, Figma "Proposed" 1332:2911) shows
- * languages + discussions only; `chips="v2"` (Treatment B) adds quality + share.
+ * toolbar: languages, discussions and share. `qualityBadge` (Treatment B) adds
+ * the Good / Featured article chip when the article has one.
  */
 import { computed, ref, watch } from 'vue'
 import { CdxButton, CdxDialog, CdxIcon, CdxPopover } from '@wikimedia/codex'
@@ -29,11 +29,9 @@ const props = defineProps<{
   dir?: 'ltr' | 'rtl'
   /** Mock share count — there's no public signal for this. */
   shareCount?: number
-  /** Which experiment arm's chip set to show. Default `v2`. */
-  chips?: 'v1' | 'v2'
+  /** Show the Good / Featured article chip (Treatment B only). */
+  qualityBadge?: boolean
 }>()
-
-const extraChips = computed(() => props.chips !== 'v1')
 
 const emit = defineEmits<{ edit: [] }>()
 
@@ -172,7 +170,7 @@ async function share(): Promise<void> {
       </a>
 
       <CdxButton
-        v-if="extraChips && tags.quality"
+        v-if="props.qualityBadge && tags.quality"
         ref="qualityChipRef"
         class="minimal-title__tag"
         size="small"
@@ -187,7 +185,6 @@ async function share(): Promise<void> {
       </CdxButton>
 
       <CdxButton
-        v-if="extraChips"
         class="minimal-title__tag"
         size="small"
         action="progressive"
