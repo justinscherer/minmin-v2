@@ -21,13 +21,14 @@ import { wikiHostFromLang } from '@/config'
 
 import { chipMessages, formatChipMessage } from './chipI18n'
 import { fetchArticleTags, type ArticleTagData } from './fetchArticleTags'
+import { formatShareCount, shareCountFor } from './shareCount'
 
 const props = defineProps<{
   title: string
   /** Wiki language being read (e.g. `fr` → fr.wikipedia.org). */
   lang: string
   dir?: 'ltr' | 'rtl'
-  /** Mock share count — there's no public signal for this. */
+  /** Override the mock share count (default: random per article, see shareCount.ts). */
   shareCount?: number
   /** Show the Good / Featured article chip (Treatment B only). */
   qualityBadge?: boolean
@@ -105,6 +106,15 @@ function toggleQuality(): void {
 function label(message: string, n: number): string {
   return formatChipMessage(message, n, props.lang)
 }
+
+const shareCount = computed(() => props.shareCount ?? shareCountFor(props.lang, props.title))
+
+/** "Share first" with no shares yet; otherwise a compact count ("1.2k shares"). */
+const shareLabel = computed(() => {
+  const n = shareCount.value
+  if (n === 0) return messages.value.shareFirst
+  return formatChipMessage(messages.value.shares, n, props.lang, formatShareCount(n, props.lang))
+})
 
 async function share(): Promise<void> {
   const url = `${wikiBase.value}${encodeURIComponent(props.title.replace(/ /g, '_'))}`
@@ -192,7 +202,7 @@ async function share(): Promise<void> {
         @click="share"
       >
         <CdxIcon :icon="cdxIconShare" />
-        {{ shareNote || label(messages.shares, props.shareCount ?? 25) }}
+        {{ shareNote || shareLabel }}
       </CdxButton>
     </div>
 

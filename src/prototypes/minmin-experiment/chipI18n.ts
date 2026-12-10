@@ -31,14 +31,22 @@ function pluralForm(forms: string[], n: number, lang: string): string {
 
 /**
  * Format a MediaWiki-style message: `{{PLURAL:$1|…}}` picks the form for `n`
- * in `lang`, then `$1` becomes `n` in the language's own digits.
+ * in `lang`, then `$1` becomes `n` in the language's own digits — or `display`
+ * when given (e.g. a compact "1.2k").
  */
-export function formatChipMessage(message: string, n: number, lang: string): string {
-  let number: string
-  try {
-    number = n.toLocaleString(lang)
-  } catch {
-    number = n.toLocaleString('en')
+export function formatChipMessage(
+  message: string,
+  n: number,
+  lang: string,
+  display?: string,
+): string {
+  let number = display
+  if (number === undefined) {
+    try {
+      number = n.toLocaleString(lang)
+    } catch {
+      number = n.toLocaleString('en')
+    }
   }
   return message
     .replace(/\{\{PLURAL:\$1\|([^}]*)\}\}/gi, (_, body: string) =>
